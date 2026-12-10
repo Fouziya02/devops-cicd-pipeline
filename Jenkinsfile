@@ -1,5 +1,10 @@
+
 pipeline {
     agent any
+
+    environment {
+        IMAGE_NAME = 'fouziya02/devops-cicd-pipeline'
+    }
 
     options {
         timestamps()
@@ -30,15 +35,53 @@ pipeline {
                 sh '.venv/bin/python -m unittest discover -s tests -v'
             }
         }
+
+        stage('Docker Build') {
+            steps {
+                echo 'Building Docker image'
+
+                sh '''
+                    docker build \
+                    -t $IMAGE_NAME:$BUILD_NUMBER \
+                    -t $IMAGE_NAME:latest .
+                '''
+            }
+        }
+
+        stage('Docker Push') {
+            steps {
+                echo 'Publishing image to Docker Hub'
+
+                withCredentials([
+                    usernamePassword(
+                        credentialsId: 'dockerhub-creds',
+                        usernameVariable: 'DOCKERHUB_USERNAME',
+                        passwordVariable: 'DOCKERHUB_TOKEN'
+                    )
+                ]) {
+                    sh '''
+                        set +x
+                        echo "$DOCKERHUB_TOKEN" | docker login \
+                        -u "$DOCKERHUB_USERNAME" --password-stdin
+
+                        docker push $IMAGE_NAME:$BUILD_NUMBER
+                        docker push $IMAGE_NAME:latest
+
+                        docker logout
+                    '''
+                }
+            }
+        }
     }
 
     post {
         success {
-            echo 'CI Pipeline completed successfully!'
+            echo 'CI/CD Pipeline completed successfully!'
         }
 
         failure {
-            echo 'CI Pipeline failed. Check the console output.'
+            echo 'Pipeline failed. Check Console Output.'
         }
     }
 }
+
