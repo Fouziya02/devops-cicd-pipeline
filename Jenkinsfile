@@ -4,6 +4,7 @@ pipeline {
 
     environment {
         IMAGE_NAME = 'fouziya02/devops-cicd-pipeline'
+        KUBECONFIG = '/var/lib/jenkins/.kube/config'
     }
 
     options {
@@ -72,6 +73,25 @@ pipeline {
                 }
             }
         }
+
+        stage('Kubernetes Deploy') {
+            steps {
+                echo 'Deploying application to Kubernetes'
+
+                sh '''
+                    kubectl config current-context
+
+                    kubectl set image deployment/devops-cicd-deployment \
+                    flask-app=$IMAGE_NAME:$BUILD_NUMBER
+
+                    kubectl rollout status deployment/devops-cicd-deployment \
+                    --timeout=180s
+
+                    kubectl get deployments
+                    kubectl get pods
+                '''
+            }
+        }
     }
 
     post {
@@ -84,4 +104,4 @@ pipeline {
         }
     }
 }
-
+         
